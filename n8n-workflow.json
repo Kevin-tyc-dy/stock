@@ -1,0 +1,89 @@
+{
+  "name": "台股每日選股通知",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 14 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "每日 14:30 (週一~週五)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://screener.zeabur.internal:8080/run",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{ $env.RUN_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "http-run",
+      "name": "呼叫選股服務 /run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst rows = data.results || [];\nif (!rows.length) {\n  return [{ json: { text: `\\u{1F4CA} ${data.generated_at || ''} 台股選股\\n今日無符合條件標的。` } }];\n}\nconst lines = rows.slice(0, 20).map((s, i) => {\n  const tags = (s.reasons || []).join('\\u3001');\n  return `${i + 1}. ${s.stock_id} ${s.stock_name}  ${s.close}\\n   殖利率 ${s.dividend_yield}%\\u3000本益比 ${s.per}\\u3000營收YoY ${s.revenue_yoy}%\\n   ${tags}`;\n});\nconst text = `\\u{1F4CA} ${data.generated_at} 台股選股（共 ${data.count} 檔）\\n\\n` + lines.join('\\n\\n');\nreturn [{ json: { text } }];"
+      },
+      "id": "format-message",
+      "name": "整理成通知訊息",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "id": "telegram-send",
+      "name": "發送 Telegram 通知",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [980, 300],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "每日 14:30 (週一~週五)": {
+      "main": [[{ "node": "呼叫選股服務 /run", "type": "main", "index": 0 }]]
+    },
+    "呼叫選股服務 /run": {
+      "main": [[{ "node": "整理成通知訊息", "type": "main", "index": 0 }]]
+    },
+    "整理成通知訊息": {
+      "main": [[{ "node": "發送 Telegram 通知", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Taipei"
+  }
+}
