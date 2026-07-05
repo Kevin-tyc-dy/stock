@@ -44,6 +44,12 @@ class FinMindClient:
     def month_revenue_all(self, start_date, end_date=None) -> pd.DataFrame:
         return self._get("TaiwanStockMonthRevenue", start_date=start_date, end_date=end_date)
 
-    # ---- 逐檔股價（只對通過基本面的池子呼叫）----
+    # ---- 逐檔（免費方案只能帶 data_id 逐檔抓）----
     def price(self, stock_id, start_date, end_date=None) -> pd.DataFrame:
         return self._get("TaiwanStockPrice", data_id=stock_id, start_date=start_date, end_date=end_date)
+
+    def per_pbr(self, stock_id, start_date, end_date=None) -> pd.DataFrame:
+        return self._get("TaiwanStockPER", data_id=stock_id, start_date=start_date, end_date=end_date)
+
+    def month_revenue(self, stock_id, start_date, end_date=None) -> pd.DataFrame:
+        return self._get("TaiwanStockMonthRevenue", data_id=stock_id, start_date=start_date, end_date=end_date)
